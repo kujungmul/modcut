@@ -8,7 +8,7 @@ ModCut++ splits a network into at most two parts of high modularity and returns 
 
 | Path | Purpose |
 |---|---|
-| `modcut/certificate.py` | Exact rational certificate for the additive error 0.15118 and the constants of Appendix A |
+| `modcut/certificate.py` | Exact rational certificate for the additive error 0.15118, the error 0.15174 of outward rotation and the constants of Appendices A and C |
 | `modcut/core.py`, `modcut/kernels.c` | Relaxation, upper bound, rounding, leaf alignment and node moves |
 | `experiments/benchmark.py` | Independent check of the upper bounds and modularity values of the 15 real networks (EQ1, Table V) |
 | `experiments/large_networks.py` | Large networks with early stopping (EQ3, Table VII) |
