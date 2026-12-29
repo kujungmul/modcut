@@ -2,7 +2,8 @@
 
 Usage:  python experiments/congress.py DATA_DIR
 where DATA_DIR holds HSall_votes.csv and HSall_members.csv from https://voteview.com/data.
-Nodes are the members of one chamber in one Congress. The weight of an edge is the share of
+Nodes are the members of one chamber in one Congress. Voteview also lists the positions of the
+President among the votes of a chamber; these records are removed first. The weight of an edge is the share of
 common roll calls on which the two members voted alike.
 """
 import json
@@ -15,7 +16,7 @@ import scipy.sparse as sp
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from modcut.core import Graph, Relaxation, round_solution  # noqa: E402
+from modcut.core import Graph, Relaxation, round_solution, verified_bound  # noqa: E402
 
 FIRST, LAST = 80, 118
 
@@ -36,7 +37,7 @@ def agreement_network(votes):
 
 
 def solve(graph):
-    """Relaxation and exact largest eigenvalue, since these networks are small and dense."""
+    """Relaxation with a dense eigenvalue solver and a verified upper bound."""
     relaxation = Relaxation(graph, min(graph.n, 32))
     W, r = graph.A.toarray() / graph.vol - np.outer(graph.p, graph.p), 1 / np.sqrt(graph.p)
     for _ in range(40):
@@ -46,7 +47,7 @@ def solve(graph):
         if excess < 1e-6:
             break
     q, labels, _ = round_solution(relaxation, best=True)
-    return q, value + max(excess, 0), labels
+    return q, verified_bound(graph, value, beta, value + max(excess, 0)), labels
 
 
 def main():
@@ -57,10 +58,10 @@ def main():
     votes["x"] = np.where(votes.cast_code.between(1, 3), 1, np.where(votes.cast_code.between(4, 6), -1, 0))
     results = []
     for (congress, chamber), group in votes[votes.x != 0].groupby(["congress", "chamber"]):
-        graph, ids = agreement_network(group)
-        q, bound, labels = solve(graph)
         rows = members[(members.congress == congress) & (members.chamber == chamber)].drop_duplicates("icpsr")
-        party = rows.set_index("icpsr").party_code.reindex(ids).fillna(0).to_numpy()
+        graph, ids = agreement_network(group[group.icpsr.isin(rows.icpsr)])
+        q, bound, labels = solve(graph)
+        party = rows.set_index("icpsr").party_code.reindex(ids).to_numpy()
         largest = pd.Series(party).value_counts().index[:2]
         s = np.where(party == largest[0], 1, -1).astype(np.int8)
         same = (labels == s)[np.isin(party, largest)].mean()

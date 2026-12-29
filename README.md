@@ -23,6 +23,10 @@ Needs only Python 3.9 or later, without any packages:
 
     python -m modcut.certificate
 
+## Upper bounds
+
+`verified_bound` in `modcut/core.py` checks the bound with a Cholesky factorisation that accounts for all rounding errors, so it is an upper bound on every two-way partition. It is used for the 15 real networks and the voting networks. The five largest networks are too big for this. For them `upper_bound` adds an allowance for the error of the Lanczos method, which in exact arithmetic is too small with probability at most 10^-6 per network.
+
 ## Experiments
 
 These need a C compiler and the packages in `requirements.txt`. The C code is compiled on first use.
@@ -40,5 +44,7 @@ These need a C compiler and the packages in `requirements.txt`. The C code is co
 **Congress.** Download `HSall_votes.csv` and `HSall_members.csv` from [Voteview](https://voteview.com/data) into a folder, then run
 
     python experiments/congress.py DATA_DIR
+
+Voteview also lists the positions of the President with the votes of a chamber. The script removes them.
 
 Modularity values can differ slightly between processors and compilers because the kernels use single-precision arithmetic, and running times vary between runs.

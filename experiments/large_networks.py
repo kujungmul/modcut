@@ -67,18 +67,20 @@ def spectral(graph, best=False):
 
 
 def modcut(graph):
+    begin = time.time()
     relaxation = Relaxation(graph, RANK)
     for sweeps in (10, 10, 20, 40, 80, 160, 320):
         relaxation.run(sweeps)
         value, beta = relaxation.dual()
         if upper_bound(graph, value, beta, 300, relaxation.rng)[0] - value < TOLERANCE:
             break
-    start = time.time()
+    solved = time.time()
     _, bound = upper_bound(graph, value, beta, 3000, relaxation.rng)
-    bound_seconds, start = time.time() - start, time.time()
+    bound_seconds, start = time.time() - solved, time.time()
     q, _, _ = round_solution(relaxation)
-    return dict(Q=q, S=value, U=bound, gap=bound - q, sweeps=relaxation.sweeps, seconds_relaxation=relaxation.seconds,
-                seconds_bound=bound_seconds, seconds_rounding=time.time() - start)
+    return dict(Q=q, S=value, U=bound, gap=bound - q, sweeps=relaxation.sweeps, seconds_sweeps=relaxation.seconds,
+                seconds_stopping_test=solved - begin - relaxation.seconds, seconds_bound=bound_seconds,
+                seconds_rounding=time.time() - start, seconds_total=time.time() - begin)
 
 
 def main():
@@ -93,7 +95,7 @@ def main():
         (ROOT / "results" / f"{name}.json").write_text(json.dumps(result, indent=1, default=float) + "\n")
         r = result["modcut"]
         print(f"{name}: n={graph.n} m={graph.m} U={r['U']:.4f} spectral={q:.4f} louvain={result['louvain']['Q_best']:.4f} "
-              f"modcut++={r['Q']:.4f} gap={r['gap']:.4f} time={r['seconds_relaxation'] + r['seconds_bound'] + r['seconds_rounding']:.1f}s", flush=True)
+              f"modcut++={r['Q']:.4f} gap={r['gap']:.4f} time={r['seconds_total']:.1f}s", flush=True)
 
 
 if __name__ == "__main__":

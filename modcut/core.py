@@ -9,9 +9,10 @@ import time
 import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.csgraph as csgraph
-from scipy.linalg import eigvalsh_tridiagonal
+from scipy.linalg import eigvalsh_tridiagonal, get_lapack_funcs
 
 TAU = 109 / 400
+UNIT = 2.0**-53  # unit roundoff of double precision
 HERE = pathlib.Path(__file__).resolve().parent
 
 
@@ -148,7 +149,9 @@ def upper_bound(graph, value, beta, steps, rng, failure=1e-6):
 
     Returns (estimate, bound). The estimate uses the Ritz value itself and only serves as a
     stopping test. The bound adds the allowance for the Lanczos error and is a valid upper
-    bound with probability at least 1 - failure."""
+    bound with probability at least 1 - failure. This statement is about exact arithmetic; the
+    returned value also contains rounding_allowance, but the effect of rounding on the Lanczos
+    process itself is not analysed. See verified_bound for a bound without these caveats."""
     root = np.sqrt(graph.p)
     scale = sp.diags(1 / np.sqrt(graph.deg))
     normalised = (scale @ graph.A @ scale).tocsr()
@@ -160,7 +163,37 @@ def upper_bound(graph, value, beta, steps, rng, failure=1e-6):
     ritz = lanczos_max(matvec, graph.n, steps, rng)
     eps = relative_error(graph.n, steps, failure)
     bound = value + max(ritz / (1 - eps) - shift, 0) if eps < 1 else math.inf
-    return value + max(ritz - shift, 0), bound
+    return value + max(ritz - shift, 0), bound + rounding_allowance(graph, beta)
+
+
+def rounding_allowance(graph, beta):
+    """Bound on the rounding errors in sum_i beta_i and in the entries of the scaled matrix."""
+    return 4 * (graph.n + 20) * UNIT * (2 + float(np.abs(beta) @ graph.p))
+
+
+def verified_bound(graph, value, beta, estimate):
+    """Upper bound on the modularity of every two-way partition, verified in double precision.
+
+    For every beta and every t >= 0, S(X) <= sum_i beta_i + t holds for all feasible X as soon as
+    H = t I - P^(-1/2) (W/2 - Diag(beta)) P^(-1/2) is positive semidefinite (Appendix E). This is
+    verified by a Cholesky factorisation: by Rump (BIT Numerical Mathematics 46, 2006), H is
+    positive semidefinite if the factorisation of H - c I runs to completion in floating-point
+    arithmetic, where c is a multiple of n * UNIT * trace(H) that covers all rounding errors.
+    The value estimate - value is the first guess for t, which is increased until this succeeds."""
+    n, root = graph.n, np.sqrt(graph.p)
+    potrf = get_lapack_funcs("potrf", dtype=np.float64)
+    t, slack = max(estimate - value, 0.0), 1e-9
+    while True:
+        H = np.outer(root, 0.5 * root).T
+        coo = graph.A.tocoo()
+        H[coo.row, coo.col] -= 0.5 * coo.data / graph.vol / (root[coo.row] * root[coo.col])
+        diagonal = H.diagonal() + beta + t + slack
+        c = 4 * (n + 2) * UNIT * float(np.abs(diagonal).sum())
+        H = np.asfortranarray(H)
+        H[np.arange(n), np.arange(n)] = diagonal - c
+        if diagonal.min() > c and potrf(H, lower=1, overwrite_a=1, clean=0)[1] == 0:
+            return value + t + slack + rounding_allowance(graph, beta)
+        slack *= 2
 
 
 def single_candidate(relaxation, clipped, seed, tau=TAU):
