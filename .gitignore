@@ -1,0 +1,5 @@
+__pycache__/
+*.so
+*.txt.gz
+*.csv
+.DS_Store
