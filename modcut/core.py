@@ -163,6 +163,16 @@ def upper_bound(graph, value, beta, steps, rng, failure=1e-6):
     return value + max(ritz - shift, 0), bound
 
 
+def single_candidate(relaxation, clipped, seed, tau=TAU):
+    """One candidate from its own seed: modularity after step 2, step 3 and step 4."""
+    graph, s = relaxation.graph, np.zeros(relaxation.graph.n, np.int8)
+    values = []
+    for align in (0, 1):
+        _lib.set_seed(ctypes.c_uint64(seed))
+        values.append(_lib.candidate(*graph._args(), _int(relaxation.rank), _ptr(relaxation.F), ctypes.c_int(clipped), _double(tau), ctypes.c_int(align), _ptr(s)))
+    return values[0], values[1], graph.refine(s, best=True)
+
+
 def round_solution(relaxation, candidates=32, tau=TAU, seed=1, best=False):
     """Steps 2-4: half hyperplane and half clipped candidates, leaf alignment and node moves.
 
@@ -173,7 +183,7 @@ def round_solution(relaxation, candidates=32, tau=TAU, seed=1, best=False):
     for c in range(candidates):
         s = np.zeros(graph.n, np.int8)
         clipped = c >= candidates // 2
-        _lib.candidate(*graph._args(), _int(relaxation.rank), _ptr(relaxation.F), ctypes.c_int(clipped), _double(tau), _ptr(s))
+        _lib.candidate(*graph._args(), _int(relaxation.rank), _ptr(relaxation.F), ctypes.c_int(clipped), _double(tau), ctypes.c_int(1), _ptr(s))
         q = graph.refine(s, best)
         values.append(("clipped" if clipped else "hyperplane", q))
         if q > top:

@@ -142,9 +142,9 @@ double refine(idx n, const idx *ptr, const node *adj, const float *weight, const
 }
 
 /* Steps 2 and 3: draw one candidate with the hyperplane rule (clipped == 0) or the clipped
- * rule with threshold tau, then place every leaf on the side of its neighbour. */
+ * rule with threshold tau. If align != 0, place every leaf on the side of its neighbour. */
 double candidate(idx n, const idx *ptr, const node *adj, const float *weight, const double *deg, double M2,
-                 idx k, const float *F, int clipped, double tau, int8_t *s) {
+                 idx k, const float *F, int clipped, double tau, int align, int8_t *s) {
     float *g = malloc(k * sizeof(float));
     for (idx c = 0; c < k; c++) {
         double a = uniform(), b = uniform();
@@ -162,7 +162,7 @@ double candidate(idx n, const idx *ptr, const node *adj, const float *weight, co
             s[i] = uniform() < 0.5 * (1 + u) ? 1 : -1;
         }
     }
-    if (!weight)
+    if (align && !weight)
         for (idx i = 0; i < n; i++)
             if (ptr[i + 1] - ptr[i] == 1) {
                 idx j = adj[ptr[i]];

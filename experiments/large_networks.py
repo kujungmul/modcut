@@ -48,7 +48,7 @@ def merge_communities(B, vol, total):
     return x
 
 
-def louvain(graph, seed):
+def louvain(graph, seed, best=False):
     """Louvain communities merged into two groups, followed by node moves."""
     random.seed(seed)
     start = time.time()
@@ -56,14 +56,14 @@ def louvain(graph, seed):
     label = np.array(igraph.Graph(n=graph.n, edges=np.c_[upper.row, upper.col]).community_multilevel().membership)
     member = sp.csr_matrix((np.ones(graph.n), (np.arange(graph.n), label)), (graph.n, label.max() + 1))
     x = merge_communities((member.T @ graph.A @ member).tocsr(), np.asarray(member.T @ graph.deg).ravel(), graph.vol)
-    return graph.refine(x[label].copy()), time.time() - start
+    return graph.refine(x[label].copy(), best), time.time() - start
 
 
-def spectral(graph):
+def spectral(graph, best=False):
     """Leading eigenvector of the modularity matrix, followed by node moves."""
     start = time.time()
     s = leading_signs(lambda v: graph.A @ v - graph.deg * (graph.deg @ v) / graph.vol, graph.n, tol=1e-6)
-    return graph.refine(s), time.time() - start
+    return graph.refine(s, best), time.time() - start
 
 
 def modcut(graph):
