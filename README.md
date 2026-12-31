@@ -1,6 +1,6 @@
 # ModCut++
 
-Code for the paper *ModCut++: Certified Two-Way Modularity Partitioning with an Improved Additive Guarantee* by Seongsik Hwang, Woungjae Choo and Junghoon Kim.
+Code for the paper *ModCut++: Certified Two-Way Modularity Partitioning with an Improved Additive Guarantee*.
 
 ModCut++ splits a network into at most two parts of high modularity and returns an upper bound on the modularity of every such split.
 
